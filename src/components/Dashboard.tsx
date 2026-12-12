@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Wallet,
   Calendar,
@@ -16,11 +16,13 @@ import {
   Home,
   MoreHorizontal,
   Coffee,
+  Heart,
   HeartPulse,
   Sparkles,
   Mic,
   Repeat,
   HandCoins,
+  X,
 } from 'lucide-react';
 import {
   PieChart,
@@ -35,9 +37,8 @@ import {
   CartesianGrid,
   Legend,
 } from 'recharts';
-import { Expense, Category, NavigationTab, Subscription, PeerDue } from '../types/expense';
+import { Expense, Category, NavigationTab, Subscription, PeerDue, QuickPreset } from '../types/expense';
 import { AnalyticsSummary } from '../utils/analytics';
-import { QUICK_PRESETS } from '../data/initialData';
 import { AiAdvisor } from './AiAdvisor';
 
 interface DashboardProps {
@@ -46,10 +47,13 @@ interface DashboardProps {
   categories: Category[];
   subscriptions?: Subscription[];
   peerDues?: PeerDue[];
+  quickPresets: QuickPreset[];
   setActiveTab: (tab: NavigationTab) => void;
   onOpenAddExpense: () => void;
   onOpenVoiceModal?: () => void;
   onQuickPreset: (preset: { title: string; amount: number; categoryId: string }) => void;
+  onAddQuickPreset: (preset: Omit<QuickPreset, 'id'>) => void;
+  onDeleteQuickPreset: (id: string) => void;
 }
 
 const ICON_MAP: Record<string, React.ReactNode> = {
@@ -61,6 +65,8 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   ShoppingBag: <ShoppingBag className="w-4 h-4" />,
   Home: <Home className="w-4 h-4" />,
   Coffee: <Coffee className="w-4 h-4" />,
+  Heart: <Heart className="w-4 h-4" />,
+  Zap: <Zap className="w-4 h-4" />,
   MoreHorizontal: <MoreHorizontal className="w-4 h-4" />,
 };
 
@@ -70,11 +76,37 @@ export const Dashboard: React.FC<DashboardProps> = ({
   categories,
   subscriptions = [],
   peerDues = [],
+  quickPresets,
   setActiveTab,
   onOpenAddExpense,
   onOpenVoiceModal,
   onQuickPreset,
+  onAddQuickPreset,
+  onDeleteQuickPreset,
 }) => {
+  const [isPresetModalOpen, setIsPresetModalOpen] = useState(false);
+  const [presetTitle, setPresetTitle] = useState('');
+  const [presetAmount, setPresetAmount] = useState('');
+  const [presetCategoryId, setPresetCategoryId] = useState(categories[0]?.id || 'food');
+
+  const handleSavePreset = (e: React.FormEvent) => {
+    e.preventDefault();
+    const num = parseFloat(presetAmount);
+    if (!presetTitle.trim() || isNaN(num) || num <= 0) return;
+
+    const cat = categories.find((c) => c.id === presetCategoryId);
+    onAddQuickPreset({
+      title: presetTitle.trim(),
+      amount: Number(num.toFixed(2)),
+      categoryId: presetCategoryId,
+      icon: cat?.iconName || 'Zap',
+      color: cat?.color || '#6366f1',
+    });
+
+    setPresetTitle('');
+    setPresetAmount('');
+    setIsPresetModalOpen(false);
+  };
   const categoryMap = new Map<string, Category>();
   categories.forEach((c) => categoryMap.set(c.id, c));
 
@@ -134,7 +166,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <div className="bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 dark:from-indigo-900/20 dark:via-purple-900/20 dark:to-pink-900/20 p-4 rounded-2xl border border-indigo-100 dark:border-indigo-900/50">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-            <Zap className="w-4 h-4 text-amber-500 animate-pulse" />
+            <Zap className="w-4 h-4 text-amber-500" />
             <span>Quick Presets & Voice</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -143,24 +175,65 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 onClick={onOpenVoiceModal}
                 className="flex items-center space-x-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all hover:scale-105 active:scale-95"
               >
-                <Mic className="w-3.5 h-3.5 animate-pulse" />
-                <span>Voice Speak</span>
+                <Mic className="w-3.5 h-3.5" />
+                <span>Voice / Quick Text</span>
               </button>
             )}
-            {QUICK_PRESETS.map((preset, idx) => (
-              <button
-                key={idx}
-                onClick={() => onQuickPreset(preset)}
-                className="flex items-center space-x-1.5 px-3 py-1.5 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm transition-all hover:scale-105 active:scale-95"
+            {quickPresets.map((preset) => (
+              <div
+                key={preset.id}
+                className="inline-flex items-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden"
               >
-                <Plus className="w-3 h-3 text-indigo-500" />
-                <span>{preset.title}</span>
-                <span className="font-bold text-indigo-600 dark:text-indigo-400">₹{preset.amount.toFixed(0)}</span>
-              </button>
+                <button
+                  onClick={() => onQuickPreset(preset)}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 hover:bg-indigo-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                >
+                  <Plus className="w-3 h-3 text-indigo-500" />
+                  <span>{preset.title}</span>
+                  <span className="font-bold text-indigo-600 dark:text-indigo-400">₹{preset.amount.toFixed(0)}</span>
+                </button>
+                <button
+                  onClick={() => onDeleteQuickPreset(preset.id)}
+                  title="Remove preset"
+                  className="px-1.5 py-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
             ))}
+            <button
+              onClick={() => {
+                setPresetCategoryId(categories[0]?.id || 'food');
+                setIsPresetModalOpen(true);
+              }}
+              className="flex items-center space-x-1 px-3 py-1.5 bg-white/80 dark:bg-slate-800/80 hover:bg-indigo-50 dark:hover:bg-slate-700 border border-dashed border-indigo-300 dark:border-indigo-700 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-300 transition-colors"
+            >
+              <Plus className="w-3 h-3" />
+              <span>Create Preset</span>
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Prompt to set monthly budget when starting fresh */}
+      {analytics.totalBudget <= 0 && (
+        <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-extrabold text-indigo-950 dark:text-indigo-100">
+              Set Your Monthly Student Budget
+            </h4>
+            <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-0.5">
+              Configure your monthly pocket allowance and category limits to track daily safe spend and health score.
+            </p>
+          </div>
+          <button
+            onClick={() => setActiveTab('budgets')}
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm shrink-0 self-start sm:self-auto"
+          >
+            Set Budget Now
+          </button>
+        </div>
+      )}
 
       {/* Campus Smart Hub 3-Card Ribbon */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -470,47 +543,137 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </button>
         </div>
 
-        <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
-          {recentExpenses.map((exp) => {
-            const cat = categoryMap.get(exp.categoryId);
-            const iconNode = cat && ICON_MAP[cat.iconName] ? ICON_MAP[cat.iconName] : <Utensils className="w-4 h-4" />;
-            return (
-              <div key={exp.id} className="py-3 flex items-center justify-between gap-3">
-                <div className="flex items-center space-x-3 min-w-0">
-                  <div className={`p-2.5 rounded-xl ${cat?.bgColor || 'bg-slate-100 text-slate-700'} shrink-0`}>
-                    {iconNode}
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">
-                      {exp.title}
-                    </h4>
-                    <div className="flex items-center space-x-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      <span>{exp.date}</span>
-                      <span>•</span>
-                      <span className="font-medium">{exp.paymentMethod}</span>
-                      {exp.notes && (
-                        <>
-                          <span>•</span>
-                          <span className="truncate italic max-w-[150px]">{exp.notes}</span>
-                        </>
-                      )}
+        {recentExpenses.length > 0 ? (
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
+            {recentExpenses.map((exp) => {
+              const cat = categoryMap.get(exp.categoryId);
+              const iconNode = cat && ICON_MAP[cat.iconName] ? ICON_MAP[cat.iconName] : <Utensils className="w-4 h-4" />;
+              return (
+                <div key={exp.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center space-x-3 min-w-0">
+                    <div className={`p-2.5 rounded-xl ${cat?.bgColor || 'bg-slate-100 text-slate-700'} shrink-0`}>
+                      {iconNode}
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">
+                        {exp.title}
+                      </h4>
+                      <div className="flex items-center space-x-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        <span>{exp.date}</span>
+                        <span>•</span>
+                        <span className="font-medium">{exp.paymentMethod}</span>
+                        {exp.notes && (
+                          <>
+                            <span>•</span>
+                            <span className="truncate italic max-w-[150px]">{exp.notes}</span>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="text-right shrink-0">
-                  <span className="text-sm font-bold text-slate-900 dark:text-white">
-                    -₹{exp.amount.toFixed(0)}
-                  </span>
-                  <p className="text-[11px] font-medium text-slate-400">
-                    {cat?.name || 'General'}
-                  </p>
+                  <div className="text-right shrink-0">
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">
+                      -₹{exp.amount.toFixed(0)}
+                    </span>
+                    <p className="text-[11px] font-medium text-slate-400">
+                      {cat?.name || 'General'}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="py-10 text-center space-y-3">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              No transactions recorded yet. Log your first expense to see live charts and insights!
+            </p>
+            <button
+              onClick={onOpenAddExpense}
+              className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add First Expense</span>
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Add Quick Preset Modal */}
+      {isPresetModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Create Quick Preset</h3>
+              <button onClick={() => setIsPresetModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSavePreset} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                  Preset Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Canteen Lunch, Bus Fare"
+                  value={presetTitle}
+                  onChange={(e) => setPresetTitle(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                  Default Amount (₹) *
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  placeholder="50"
+                  value={presetAmount}
+                  onChange={(e) => setPresetAmount(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                  Category *
+                </label>
+                <select
+                  value={presetCategoryId}
+                  onChange={(e) => setPresetCategoryId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsPresetModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"
+                >
+                  Save Preset
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

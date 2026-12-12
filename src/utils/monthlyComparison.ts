@@ -8,7 +8,8 @@ export class MonthlyComparisonAnalyzer {
   static generateComparisons(
     expenses: Expense[],
     categories: Category[],
-    monthsToCompare: number = 6
+    monthsToCompare: number = 6,
+    monthlyBudget: number = 0
   ): MonthlyComparison[] {
     const comparisons: MonthlyComparison[] = [];
     const today = new Date();
@@ -33,11 +34,13 @@ export class MonthlyComparisonAnalyzer {
         categoryBreakdown[exp.categoryId] = (categoryBreakdown[exp.categoryId] || 0) + exp.amount;
       });
 
-      // Calculate budget compliance (simplified - would need budget data)
-      const budgetCompliance = 100; // Placeholder
+      const budgetCompliance = monthlyBudget > 0
+        ? Math.max(0, Math.min(100, Math.round((1 - Math.max(0, totalSpent - monthlyBudget) / monthlyBudget) * 100)))
+        : 100;
 
-      // Calculate savings rate (simplified)
-      const savingsRate = 0; // Placeholder
+      const savingsRate = monthlyBudget > 0
+        ? Math.round(((monthlyBudget - totalSpent) / monthlyBudget) * 100)
+        : 0;
 
       comparisons.push({
         month: monthKey,
@@ -48,7 +51,7 @@ export class MonthlyComparisonAnalyzer {
       });
     }
 
-    return comparisons.reverse(); // Most recent first
+    return comparisons.reverse(); // Chronological order (oldest to newest)
   }
 
   /**
@@ -121,15 +124,21 @@ export class MonthlyComparisonAnalyzer {
       const highestMonthIndex = monthlyAmounts.indexOf(maxAmount);
       const lowestMonthIndex = monthlyAmounts.indexOf(minAmount);
 
-      // Determine trend
-      const recentAvg = monthlyAmounts.slice(0, 2).reduce((a, b) => a + b, 0) / 2;
-      const olderAvg = monthlyAmounts.slice(2).reduce((a, b) => a + b, 0) / (monthlyAmounts.length - 2);
-      const percentChange = olderAvg > 0 ? ((recentAvg - olderAvg) / olderAvg) * 100 : 0;
+      // Determine trend (comparisons are chronological: oldest -> newest)
+      const recentSlice = monthlyAmounts.slice(-2);
+      const olderSlice = monthlyAmounts.slice(0, -2);
+      const recentAvg = recentSlice.length > 0 ? recentSlice.reduce((a, b) => a + b, 0) / recentSlice.length : 0;
+      const olderAvg = olderSlice.length > 0 ? olderSlice.reduce((a, b) => a + b, 0) / olderSlice.length : 0;
+      const percentChange = olderAvg > 0
+        ? ((recentAvg - olderAvg) / olderAvg) * 100
+        : recentAvg > 0
+        ? 100
+        : 0;
 
       let trend: 'increasing' | 'decreasing' | 'stable' | 'volatile' = 'stable';
       if (percentChange > 15) trend = 'increasing';
       else if (percentChange < -15) trend = 'decreasing';
-      else if ((maxAmount - minAmount) / averageMonthlySpend > 0.5) trend = 'volatile';
+      else if (averageMonthlySpend > 0 && (maxAmount - minAmount) / averageMonthlySpend > 0.5) trend = 'volatile';
 
       return {
         categoryId: cat.id,
@@ -162,14 +171,18 @@ export class MonthlyComparisonAnalyzer {
     const totalSpent = monthlyAmounts.reduce((a, b) => a + b, 0);
     const averageMonthly = totalSpent / monthlyAmounts.length;
 
-    // Calculate trend
-    const recent = monthlyAmounts.slice(0, 2);
-    const older = monthlyAmounts.slice(2);
-    const recentAvg = recent.reduce((a, b) => a + b, 0) / recent.length;
-    const olderAvg = older.reduce((a, b) => a + b, 0) / older.length;
+    // Calculate trend (chronological: oldest -> newest)
+    const recent = monthlyAmounts.slice(-2);
+    const older = monthlyAmounts.slice(0, -2);
+    const recentAvg = recent.length > 0 ? recent.reduce((a, b) => a + b, 0) / recent.length : 0;
+    const olderAvg = older.length > 0 ? older.reduce((a, b) => a + b, 0) / older.length : 0;
     
     let trend: 'up' | 'down' | 'stable' = 'stable';
-    const percentChange = olderAvg > 0 ? ((recentAvg - olderAvg) / olderAvg) * 100 : 0;
+    const percentChange = olderAvg > 0
+      ? ((recentAvg - olderAvg) / olderAvg) * 100
+      : recentAvg > 0
+      ? 100
+      : 0;
     if (percentChange > 10) trend = 'up';
     else if (percentChange < -10) trend = 'down';
 

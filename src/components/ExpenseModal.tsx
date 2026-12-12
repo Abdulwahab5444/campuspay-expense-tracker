@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Calendar, CreditCard, Tag as TagIcon, FileText, ScanLine, Sparkles } from 'lucide-react';
-import { Expense, Category, PaymentMethod } from '../types/expense';
-import { ReceiptScannerModal } from './ReceiptScannerModal';
+import { X, ScanLine, Sparkles, UploadCloud, Trash2 } from 'lucide-react';
+import { Expense, Category, PaymentMethod, Currency } from '../types/expense';
+import { ReceiptScannerModal, ScannedExpenseData } from './ReceiptScannerModal';
+import { ReceiptStorageManager } from '../utils/receiptStorage';
+import { CurrencyManager } from '../utils/currencyConverter';
+import { Storage } from '../utils/storage';
 
 interface ExpenseModalProps {
   isOpen: boolean;
@@ -24,22 +27,18 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
 }) => {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState<Currency>('INR');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'food');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
   const [notes, setNotes] = useState('');
   const [tagsInput, setTagsInput] = useState('');
   const [isRecurring, setIsRecurring] = useState(false);
+  const [receiptImage, setReceiptImage] = useState<string | undefined>(undefined);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
 
-  const handleApplyScannedData = (scanned: {
-    title: string;
-    amount: number;
-    date: string;
-    categoryId: string;
-    tags: string[];
-    notes: string;
-  }) => {
+  const handleApplyScannedData = (scanned: ScannedExpenseData) => {
     setTitle(scanned.title);
     setAmount(scanned.amount.toString());
     setCategoryId(scanned.categoryId);
@@ -50,61 +49,97 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
     if (scanned.notes) {
       setNotes(scanned.notes);
     }
+    if (scanned.receiptImage) {
+      setReceiptImage(scanned.receiptImage);
+    }
   };
 
   useEffect(() => {
+    if (!isOpen) return;
+
+    setReceiptError(null);
     if (initialData) {
       setTitle(initialData.title);
       setAmount(initialData.amount.toString());
+      setCurrency(initialData.currency || 'INR');
       setCategoryId(initialData.categoryId);
       setDate(initialData.date);
       setPaymentMethod(initialData.paymentMethod);
       setNotes(initialData.notes || '');
       setTagsInput(initialData.tags ? initialData.tags.join(', ') : '');
       setIsRecurring(initialData.isRecurring || false);
+      setReceiptImage(initialData.receiptImage);
     } else if (presetData) {
       setTitle(presetData.title);
       setAmount(presetData.amount.toString());
+      setCurrency('INR');
       setCategoryId(presetData.categoryId);
       setDate(new Date().toISOString().split('T')[0]);
       setPaymentMethod('UPI');
       setNotes('');
       setTagsInput('');
       setIsRecurring(false);
+      setReceiptImage(undefined);
     } else {
       setTitle('');
       setAmount('');
+      setCurrency('INR');
       setCategoryId(categories[0]?.id || 'food');
       setDate(new Date().toISOString().split('T')[0]);
       setPaymentMethod('UPI');
       setNotes('');
       setTagsInput('');
       setIsRecurring(false);
+      setReceiptImage(undefined);
     }
-  }, [initialData, presetData, isOpen, categories]);
+  }, [initialData, presetData, isOpen]);
 
   if (!isOpen) return null;
+
+  const handleReceiptAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReceiptError(null);
+    try {
+      const processed = await ReceiptStorageManager.processReceiptImage(file);
+      setReceiptImage(processed.fullImage);
+    } catch (err: any) {
+      setReceiptError(err?.message || 'Failed to attach receipt image.');
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const numAmount = parseFloat(amount);
     if (!title.trim() || isNaN(numAmount) || numAmount <= 0) return;
 
+    const currencySettings = Storage.getCurrencySettings();
+    const amountInBase =
+      currency !== 'INR'
+        ? CurrencyManager.convert(numAmount, currency, 'INR', currencySettings)
+        : numAmount;
+
     const tags = tagsInput
       .split(',')
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
 
+    const extraCurrencyNote =
+      currency !== 'INR' ? `Original: ${CurrencyManager.format(numAmount, currency)}` : '';
+    const combinedNotes = [notes.trim(), extraCurrencyNote].filter(Boolean).join(' • ');
+
     onSave(
       {
         title: title.trim(),
-        amount: Number(numAmount.toFixed(2)),
+        amount: Number(amountInBase.toFixed(2)),
+        currency,
         categoryId,
         date,
         paymentMethod,
-        notes: notes.trim() || undefined,
+        notes: combinedNotes || undefined,
         tags: tags.length > 0 ? tags : undefined,
         isRecurring,
+        receiptImage,
       },
       initialData?.id
     );
@@ -114,8 +149,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden transition-all">
-        
+      <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto transition-all">
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-700">
           <div>
@@ -123,7 +157,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
               {initialData ? 'Edit Expense' : 'Log New Expense'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Record campus expenses manually, via voice, or scan a receipt
+              Record campus expenses manually, via voice, or attach a receipt
             </p>
           </div>
           <button
@@ -134,7 +168,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
           </button>
         </div>
 
-        {/* Quick AI Assist Bar (Receipt OCR + Voice Entry) */}
+        {/* Quick Assist Bar */}
         <div className="px-5 pt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button
             type="button"
@@ -146,10 +180,10 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
             </div>
             <div className="min-w-0">
               <span className="text-xs font-bold text-indigo-900 dark:text-indigo-200 block truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
-                Scan Bill (AI OCR)
+                Scan / Upload Receipt
               </span>
               <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">
-                Slip image or receipt
+                AI OCR or attach slip
               </span>
             </div>
           </button>
@@ -165,10 +199,10 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
               </div>
               <div className="min-w-0">
                 <span className="text-xs font-bold text-purple-900 dark:text-purple-200 block truncate group-hover:text-purple-600 dark:group-hover:text-purple-300">
-                  Voice Speak
+                  Voice / Quick Text
                 </span>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">
-                  Speak Hinglish/English
+                  Speak or type naturally
                 </span>
               </div>
             </button>
@@ -177,7 +211,6 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          
           {/* Title Input */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
@@ -186,38 +219,49 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
             <input
               type="text"
               required
-              placeholder="e.g. Canteen Lunch, Bus Ticket, Spotify"
+              placeholder="e.g. Canteen Lunch, Bus Ticket, Textbooks"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
             />
           </div>
 
-          {/* Amount & Category Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            
-            {/* Amount */}
-            <div>
+          {/* Amount, Currency & Category Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-1">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                Amount (₹) *
+                Amount *
               </label>
-              <div className="relative">
-                <span className="text-base font-black absolute left-3.5 top-2.5 text-slate-400">₹</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  placeholder="0.00"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
-                />
-              </div>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
+              />
             </div>
 
-            {/* Category */}
-            <div>
+            <div className="sm:col-span-1">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                Currency
+              </label>
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as Currency)}
+                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
+              >
+                {CurrencyManager.getAvailableCurrencies().map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} ({c.symbol})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-1">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 Category *
               </label>
@@ -237,8 +281,6 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
 
           {/* Date & Payment Method Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            
-            {/* Date */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 Date *
@@ -252,7 +294,6 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
               />
             </div>
 
-            {/* Payment Method */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 Payment Method *
@@ -278,7 +319,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
             </label>
             <input
               type="text"
-              placeholder="e.g. Shared with roommates, library photocopy"
+              placeholder="e.g. Shared with roommates, library printout"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
@@ -299,6 +340,36 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
             />
           </div>
 
+          {/* Receipt Attachment */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+              Receipt Attachment (Optional)
+            </label>
+            {receiptImage ? (
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center space-x-3">
+                  <img src={receiptImage} alt="Receipt" className="w-10 h-10 object-cover rounded-lg border border-slate-200 dark:border-slate-700" />
+                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Receipt attached</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReceiptImage(undefined)}
+                  className="p-1.5 text-slate-400 hover:text-rose-500 transition-colors"
+                  title="Remove receipt"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <label className="flex items-center justify-center space-x-2 py-2 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-500 hover:border-indigo-500 cursor-pointer transition-colors">
+                <UploadCloud className="w-4 h-4" />
+                <span>Attach receipt photo</span>
+                <input type="file" accept="image/*" onChange={handleReceiptAttach} className="hidden" />
+              </label>
+            )}
+            {receiptError && <p className="text-[11px] text-rose-500 mt-1">{receiptError}</p>}
+          </div>
+
           {/* Checkbox Recurring */}
           <div className="flex items-center space-x-2 pt-1">
             <input
@@ -309,7 +380,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
               className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4"
             />
             <label htmlFor="recurring" className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Recurring monthly expense (e.g. Netflix, Spotify, Gym, Rent)
+              Recurring monthly expense
             </label>
           </div>
 
@@ -332,7 +403,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
         </form>
       </div>
 
-      {/* AI Receipt Scanner Modal */}
+      {/* Receipt Scanner Modal */}
       <ReceiptScannerModal
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}

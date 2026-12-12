@@ -17,9 +17,12 @@ import {
   Home,
   MoreHorizontal,
   Coffee,
-  ArrowUpDown,
+  Heart,
+  Zap,
+  Image as ImageIcon,
+  X,
 } from 'lucide-react';
-import { Expense, Category, PaymentMethod } from '../types/expense';
+import { Expense, Category } from '../types/expense';
 
 interface ExpenseListProps {
   expenses: Expense[];
@@ -38,6 +41,8 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   ShoppingBag: <ShoppingBag className="w-4 h-4" />,
   Home: <Home className="w-4 h-4" />,
   Coffee: <Coffee className="w-4 h-4" />,
+  Heart: <Heart className="w-4 h-4" />,
+  Zap: <Zap className="w-4 h-4" />,
   MoreHorizontal: <MoreHorizontal className="w-4 h-4" />,
 };
 
@@ -52,6 +57,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedPayment, setSelectedPayment] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'>('date-desc');
+  const [viewingReceipt, setViewingReceipt] = useState<{ title: string; image: string } | null>(null);
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, Category>();
@@ -230,6 +236,17 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                           ))}
                         </div>
                       )}
+
+                      {exp.receiptImage && (
+                        <button
+                          type="button"
+                          onClick={() => setViewingReceipt({ title: exp.title, image: exp.receiptImage! })}
+                          className="mt-2 inline-flex items-center space-x-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" />
+                          <span>View Receipt</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -262,11 +279,51 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
             })}
           </div>
         ) : (
-          <div className="p-12 text-center text-slate-400">
-            <p className="text-sm">No expenses found matching your filter criteria.</p>
+          <div className="p-12 text-center text-slate-400 space-y-3">
+            <p className="text-sm">
+              {expenses.length === 0
+                ? 'No expenses recorded yet. Click "Add New Expense" to log your first transaction.'
+                : 'No expenses found matching your filter criteria.'}
+            </p>
+            {expenses.length === 0 && (
+              <button
+                onClick={onOpenAddModal}
+                className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Expense</span>
+              </button>
+            )}
           </div>
         )}
       </div>
+
+      {viewingReceipt && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/75 backdrop-blur-sm"
+          onClick={() => setViewingReceipt(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-800 rounded-2xl p-4 max-w-md w-full space-y-3 shadow-2xl border border-slate-200 dark:border-slate-700"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h4 className="font-bold text-sm text-slate-900 dark:text-white truncate">{viewingReceipt.title}</h4>
+              <button
+                onClick={() => setViewingReceipt(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img
+              src={viewingReceipt.image}
+              alt={viewingReceipt.title}
+              className="w-full max-h-[70vh] object-contain rounded-xl bg-slate-50 dark:bg-slate-900"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

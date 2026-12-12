@@ -29,6 +29,7 @@ import {
   RecurringExpenseRule,
   BudgetAlertNotification,
   CurrencySettings,
+  QuickPreset,
 } from './types/expense';
 import { Storage } from './utils/storage';
 import { calculateAnalytics } from './utils/analytics';
@@ -38,6 +39,8 @@ import { RecurringExpenseManager } from './utils/recurringExpenses';
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<NavigationTab>('dashboard');
   const [darkMode, setDarkMode] = useState<boolean>(() => {
+    const saved = Storage.getDarkMode();
+    if (saved !== null) return saved;
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
 
@@ -52,6 +55,7 @@ export const App: React.FC = () => {
   const [recurringRules, setRecurringRules] = useState<RecurringExpenseRule[]>(() => Storage.getRecurringExpenses());
   const [notifications, setNotifications] = useState<BudgetAlertNotification[]>(() => Storage.getNotifications());
   const [currencySettings, setCurrencySettings] = useState<CurrencySettings>(() => Storage.getCurrencySettings());
+  const [quickPresets, setQuickPresets] = useState<QuickPreset[]>(() => Storage.getQuickPresets());
 
   // Modal Visibility
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
@@ -60,8 +64,9 @@ export const App: React.FC = () => {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
 
-  // Sync dark mode class with DOM html element
+  // Sync dark mode class with DOM html element and persist preference
   useEffect(() => {
+    Storage.saveDarkMode(darkMode);
     if (darkMode) {
       document.documentElement.classList.add('dark');
     } else {
@@ -110,20 +115,22 @@ export const App: React.FC = () => {
     Storage.saveCurrencySettings(currencySettings);
   }, [currencySettings]);
 
+  useEffect(() => {
+    Storage.saveQuickPresets(quickPresets);
+  }, [quickPresets]);
+
   // Auto-generate recurring expenses
   useEffect(() => {
     const newExpenses = RecurringExpenseManager.generateExpenses(recurringRules, expenses);
     if (newExpenses.length > 0) {
       setExpenses(prev => [...newExpenses, ...prev]);
-      // Update last generated dates
-      const updatedRules = newExpenses.map(exp => {
-        const rule = recurringRules.find(r => r.id === exp.recurringRuleId);
-        if (rule) {
-          return RecurringExpenseManager.updateLastGeneratedDate(rule, new Date(exp.date));
-        }
-        return rule;
-      }).filter((r): r is RecurringExpenseRule => r !== null);
-      setRecurringRules(updatedRules);
+      const generatedByRule = new Map(newExpenses.map(exp => [exp.recurringRuleId, exp.date]));
+      setRecurringRules(prevRules =>
+        prevRules.map(rule => {
+          const genDate = generatedByRule.get(rule.id);
+          return genDate ? RecurringExpenseManager.updateLastGeneratedDate(rule, new Date(genDate)) : rule;
+        })
+      );
     }
   }, [recurringRules]);
 
@@ -339,6 +346,26 @@ export const App: React.FC = () => {
     setCurrencySettings(settings);
   };
 
+  const handleAddQuickPreset = (preset: Omit<QuickPreset, 'id'>) => {
+    const newPreset: QuickPreset = {
+      ...preset,
+      id: `preset-${Date.now()}`,
+    };
+    setQuickPresets((prev) => [...prev, newPreset]);
+  };
+
+  const handleDeleteQuickPreset = (id: string) => {
+    setQuickPresets((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const handleImportExpenses = (imported: Expense[]) => {
+    setExpenses((prev) => {
+      const existingIds = new Set(prev.map((e) => e.id));
+      const newOnes = imported.filter((e) => !existingIds.has(e.id));
+      return [...newOnes, ...prev];
+    });
+  };
+
   const handleResetAllData = () => {
     Storage.resetAllData();
     window.location.reload();
@@ -377,10 +404,13 @@ export const App: React.FC = () => {
             categories={categories}
             subscriptions={subscriptions}
             peerDues={peerDues}
+            quickPresets={quickPresets}
             setActiveTab={setActiveTab}
             onOpenAddExpense={handleOpenAddExpense}
             onOpenVoiceModal={() => setIsVoiceModalOpen(true)}
             onQuickPreset={handleQuickPreset}
+            onAddQuickPreset={handleAddQuickPreset}
+            onDeleteQuickPreset={handleDeleteQuickPreset}
           />
         )}
 
@@ -506,6 +536,9 @@ export const App: React.FC = () => {
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         expenses={expenses}
+        categories={categories}
+        budgetConfig={budgetConfig}
+        onImportExpenses={handleImportExpenses}
         onResetData={handleResetAllData}
       />
     </div>

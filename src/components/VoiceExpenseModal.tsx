@@ -5,13 +5,7 @@ import {
   Sparkles,
   Check,
   X,
-  Volume2,
-  RefreshCw,
-  Tag,
-  CreditCard,
-  DollarSign,
   AlertCircle,
-  HelpCircle,
 } from 'lucide-react';
 import { Category, Expense, PaymentMethod, VoiceParsedExpense } from '../types/expense';
 import { parseVoiceExpense } from '../utils/voiceParser';
@@ -23,14 +17,6 @@ interface VoiceExpenseModalProps {
   onSaveExpense: (expense: Omit<Expense, 'id'>) => void;
 }
 
-const SAMPLE_VOICE_COMMANDS = [
-  'Spent 60 rupees on Canteen Samosa and Chai via UPI',
-  'Paid 140 for Lab Manual photocopy and Xerox by cash',
-  '35 rupees on student Metro Bus Pass using Card',
-  'Bought Cold Brew Coffee for 120 rupees via UPI',
-  'Hostel Wi-Fi split bill 200 rupees',
-];
-
 export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
   isOpen,
   onClose,
@@ -39,6 +25,7 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
 }) => {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
+  const [manualInput, setManualInput] = useState('');
   const [parsedData, setParsedData] = useState<VoiceParsedExpense | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [isSupported, setIsSupported] = useState(true);
@@ -49,11 +36,23 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
   const [editCategory, setEditCategory] = useState('');
   const [editMethod, setEditMethod] = useState<PaymentMethod>('UPI');
 
-  // Speech Recognition reference
   const recognitionRef = useRef<any>(null);
 
+  const applyParsedText = (text: string) => {
+    setTranscript(text);
+    const parsed = parseVoiceExpense(text);
+    setParsedData(parsed);
+    setEditTitle(parsed.title);
+    setEditAmount(parsed.amount > 0 ? parsed.amount.toString() : '');
+    setEditCategory(
+      categories.some((c) => c.id === parsed.categoryId)
+        ? parsed.categoryId
+        : categories[0]?.id || 'food'
+    );
+    setEditMethod(parsed.paymentMethod);
+  };
+
   useEffect(() => {
-    // Check Web Speech API support
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
@@ -66,7 +65,7 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.lang = 'en-IN'; // Indian English works great for rupees, canteen, UPI etc.
+      recognition.lang = 'en-IN';
 
       recognition.onstart = () => {
         setIsListening(true);
@@ -76,23 +75,16 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
       recognition.onresult = (event: any) => {
         const current = event.resultIndex;
         const text = event.results[current][0].transcript;
-        setTranscript(text);
-
-        // Parse immediately
-        const parsed = parseVoiceExpense(text);
-        setParsedData(parsed);
-        setEditTitle(parsed.title);
-        setEditAmount(parsed.amount.toString());
-        setEditCategory(parsed.categoryId);
-        setEditMethod(parsed.paymentMethod);
+        setManualInput(text);
+        applyParsedText(text);
       };
 
       recognition.onerror = (event: any) => {
         setIsListening(false);
         if (event.error === 'not-allowed') {
-          setSpeechError('Microphone permission was denied. You can click any sample below to test!');
+          setSpeechError('Microphone permission was denied. You can type your expense below instead.');
         } else {
-          setSpeechError(`Speech recognition: ${event.error}. You can also type or use samples below.`);
+          setSpeechError(`Speech recognition error (${event.error}). You can type your expense below instead.`);
         }
       };
 
@@ -116,6 +108,7 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setTranscript('');
+      setManualInput('');
       setParsedData(null);
       setSpeechError(null);
       setEditTitle('');
@@ -123,13 +116,13 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
       setEditCategory(categories[0]?.id || 'food');
       setEditMethod('UPI');
     }
-  }, [isOpen, categories]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const startListening = () => {
-    if (!recognitionRef.current) {
-      setSpeechError('Speech recognition is not supported in this browser. Try the one-click demo samples below!');
+    if (!recognitionRef.current || !isSupported) {
+      setSpeechError('Speech recognition is not supported in this browser. Type your expense below instead.');
       return;
     }
     setTranscript('');
@@ -149,15 +142,11 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
     }
   };
 
-  const handleApplySample = (sample: string) => {
-    setTranscript(sample);
+  const handleManualParse = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualInput.trim()) return;
     setSpeechError(null);
-    const parsed = parseVoiceExpense(sample);
-    setParsedData(parsed);
-    setEditTitle(parsed.title);
-    setEditAmount(parsed.amount.toString());
-    setEditCategory(parsed.categoryId);
-    setEditMethod(parsed.paymentMethod);
+    applyParsedText(manualInput.trim());
   };
 
   const handleConfirmSave = () => {
@@ -170,17 +159,19 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
       categoryId: editCategory,
       paymentMethod: editMethod,
       date: new Date().toISOString().split('T')[0],
-      notes: transcript ? `Voice: "${transcript}"` : undefined,
+      notes: transcript ? `Quick NLP: "${transcript}"` : undefined,
       tags: ['VoiceLogged'],
     });
 
     onClose();
   };
 
+  const parsedNumAmount = parseFloat(editAmount);
+  const canSave = !!parsedData && !!editTitle.trim() && !isNaN(parsedNumAmount) && parsedNumAmount > 0;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp">
-        
+      <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-scaleUp">
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-700">
           <div className="flex items-center space-x-2.5">
@@ -189,13 +180,13 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
             </div>
             <div>
               <h3 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center space-x-2">
-                <span>Voice Expense Input</span>
+                <span>Voice & Quick Text Input</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
-                  AI NLP
+                  NLP
                 </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Speak your expense naturally — amount & category auto-detected
+                Speak or type naturally — amount & category auto-detected
               </p>
             </div>
           </div>
@@ -209,11 +200,9 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
 
         {/* Content Body */}
         <div className="p-5 space-y-5">
-          
           {/* Microphone Interactive Hero */}
           <div className="flex flex-col items-center justify-center py-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200/80 dark:border-slate-800">
             <div className="relative">
-              {/* Pulsing rings when listening */}
               {isListening && (
                 <>
                   <div className="absolute -inset-3 rounded-full bg-indigo-500/20 animate-ping pointer-events-none" />
@@ -244,54 +233,55 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
                   <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping inline-block" />
                   <span>Listening... Speak now!</span>
                 </span>
-              ) : (
+              ) : isSupported ? (
                 'Tap microphone and speak'
+              ) : (
+                'Microphone unavailable — type below'
               )}
             </span>
 
             <p className="text-[11px] text-slate-400 text-center max-w-xs mt-1 px-4">
-              e.g. "Spent 50 rupees on canteen chai and samosa via UPI"
+              Example: "Spent 50 rupees on canteen chai via UPI"
             </p>
           </div>
 
-          {/* Error notice if any */}
+          {/* Manual Natural Language Input */}
+          <form onSubmit={handleManualParse} className="space-y-2">
+            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              Or Type Expense Naturally:
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={manualInput}
+                onChange={(e) => {
+                  setManualInput(e.target.value);
+                  if (e.target.value.trim()) {
+                    applyParsedText(e.target.value);
+                  } else {
+                    setParsedData(null);
+                    setTranscript('');
+                  }
+                }}
+                placeholder="e.g. Paid 120 for metro card via UPI"
+                className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <button
+                type="submit"
+                disabled={!manualInput.trim()}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-bold transition-colors"
+              >
+                Parse
+              </button>
+            </div>
+          </form>
+
           {speechError && (
             <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-700 dark:text-amber-300 flex items-start space-x-2">
               <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-600" />
               <span>{speechError}</span>
             </div>
           )}
-
-          {/* Transcript Display Box */}
-          {transcript && (
-            <div className="p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 text-xs">
-              <span className="text-[10px] uppercase font-bold text-indigo-500 block mb-1">
-                Detected Voice Transcript:
-              </span>
-              <p className="font-semibold text-indigo-950 dark:text-indigo-200 italic">
-                "{transcript}"
-              </p>
-            </div>
-          )}
-
-          {/* One-Click Demo Samples (For Judges and No-Mic Testing) */}
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
-              Try Instant Demo Prompts (1-Click Test):
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {SAMPLE_VOICE_COMMANDS.map((sample, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handleApplySample(sample)}
-                  className="text-[11px] px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-700/60 border border-slate-200 dark:border-slate-750 text-slate-700 dark:text-slate-300 hover:border-indigo-400 dark:hover:border-indigo-500 transition-colors text-left"
-                >
-                  "{sample}"
-                </button>
-              ))}
-            </div>
-          </div>
 
           {/* Extracted / Editable Data Card */}
           {parsedData && (
@@ -309,7 +299,7 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">
-                    Title / Item
+                    Title / Item *
                   </label>
                   <input
                     type="text"
@@ -321,11 +311,13 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
 
                 <div>
                   <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">
-                    Amount (₹)
+                    Amount (₹) *
                   </label>
                   <input
                     type="number"
                     step="0.01"
+                    min="0.01"
+                    placeholder="Enter amount"
                     value={editAmount}
                     onChange={(e) => setEditAmount(e.target.value)}
                     className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-extrabold text-emerald-600 dark:text-emerald-400"
@@ -383,7 +375,7 @@ export const VoiceExpenseModal: React.FC<VoiceExpenseModalProps> = ({
           <button
             type="button"
             onClick={handleConfirmSave}
-            disabled={!parsedData || !editTitle.trim() || !editAmount}
+            disabled={!canSave}
             className="flex items-center space-x-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 disabled:opacity-40 text-white text-xs font-bold shadow-md shadow-indigo-500/20 active:scale-95 transition-all"
           >
             <Check className="w-3.5 h-3.5" />

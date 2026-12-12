@@ -33,7 +33,7 @@ const CATEGORY_KEYWORDS: CategoryKeywordMap[] = [
     ],
   },
   {
-    categoryId: 'transit',
+    categoryId: 'transport',
     keywords: [
       'auto',
       'cab',
@@ -53,7 +53,7 @@ const CATEGORY_KEYWORDS: CategoryKeywordMap[] = [
     ],
   },
   {
-    categoryId: 'books',
+    categoryId: 'education',
     keywords: [
       'book',
       'textbook',
@@ -127,11 +127,32 @@ const CATEGORY_KEYWORDS: CategoryKeywordMap[] = [
       'hostel',
       'pg',
       'room',
+      'maintenance',
+      'maid',
+    ],
+  },
+  {
+    categoryId: 'health',
+    keywords: [
+      'medicine',
+      'medical',
+      'pharmacy',
+      'doctor',
+      'clinic',
+      'tablet',
+      'health',
+      'gym',
+    ],
+  },
+  {
+    categoryId: 'utilities',
+    keywords: [
       'electricity',
       'water',
       'laundry',
-      'maintenance',
-      'maid',
+      'iron',
+      'gas',
+      'bill',
     ],
   },
 ];
@@ -199,8 +220,8 @@ export const parseVoiceExpense = (rawText: string): VoiceParsedExpense => {
     }
   }
 
-  // Default to 50 if none detected
-  if (amount <= 0) amount = 50;
+  // Keep 0 if no amount detected so user explicitly enters it
+  if (amount < 0 || isNaN(amount)) amount = 0;
 
   // 3. Detect Category
   let categoryId = 'food'; // student baseline
@@ -232,10 +253,12 @@ export const parseVoiceExpense = (rawText: string): VoiceParsedExpense => {
   // If title was completely wiped, create fallback from category
   if (title.length < 2) {
     if (categoryId === 'food') title = 'Canteen & Snacks';
-    else if (categoryId === 'transit') title = 'Campus Transit';
-    else if (categoryId === 'books') title = 'Coursework & Xerox';
+    else if (categoryId === 'transport') title = 'Campus Transit';
+    else if (categoryId === 'education') title = 'Coursework & Xerox';
     else if (categoryId === 'subs') title = 'Tech Subscription';
     else if (categoryId === 'entertainment') title = 'Outing & Social';
+    else if (categoryId === 'health') title = 'Health & Pharmacy';
+    else if (categoryId === 'utilities') title = 'Utilities & Services';
     else title = 'Campus Expense';
   } else {
     // Capitalize each word

@@ -33,8 +33,6 @@ export const BillSplitter: React.FC<BillSplitterProps> = ({
   const [tipPercentage, setTipPercentage] = useState('0');
   const [participants, setParticipants] = useState<{ name: string; isPaid: boolean }[]>([
     { name: 'You', isPaid: true },
-    { name: 'Alex', isPaid: false },
-    { name: 'Sam', isPaid: false },
   ]);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -59,7 +57,7 @@ export const BillSplitter: React.FC<BillSplitterProps> = ({
   };
 
   const handleAddParticipant = () => {
-    setParticipants([...participants, { name: `Friend ${participants.length + 1}`, isPaid: false }]);
+    setParticipants([...participants, { name: '', isPaid: false }]);
   };
 
   const handleRemoveParticipant = (index: number) => {
@@ -70,6 +68,12 @@ export const BillSplitter: React.FC<BillSplitterProps> = ({
   const handleParticipantNameChange = (index: number, val: string) => {
     const updated = [...participants];
     updated[index].name = val;
+    setParticipants(updated);
+  };
+
+  const handleToggleNewParticipantPaid = (index: number) => {
+    const updated = [...participants];
+    updated[index].isPaid = !updated[index].isPaid;
     setParticipants(updated);
   };
 
@@ -90,12 +94,12 @@ export const BillSplitter: React.FC<BillSplitterProps> = ({
     const newSplit: BillSplit = {
       id: `split-${Date.now()}`,
       title: title.trim(),
-      totalAmount: Number(grandTotal.toFixed(0)),
+      totalAmount: Number(grandTotal.toFixed(2)),
       date: new Date().toISOString().split('T')[0],
       participants: participants.map((p, idx) => ({
         id: `p-${idx}-${Date.now()}`,
         name: p.name.trim() || `Person ${idx + 1}`,
-        amount: Number(perPerson.toFixed(0)),
+        amount: Number(perPerson.toFixed(2)),
         isPaid: p.isPaid,
       })),
       notes: tipPercentage !== '0' ? `Includes ${tipPercentage}% extra charge` : undefined,
@@ -105,6 +109,7 @@ export const BillSplitter: React.FC<BillSplitterProps> = ({
     setTitle('');
     setTotalAmount('');
     setTipPercentage('0');
+    setParticipants([{ name: 'You', isPaid: true }]);
   };
 
   const copyBreakdown = (split: BillSplit) => {
@@ -216,8 +221,22 @@ export const BillSplitter: React.FC<BillSplitterProps> = ({
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {participants.map((p, idx) => (
                   <div key={idx} className="flex items-center space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleNewParticipantPaid(idx)}
+                      title={p.isPaid ? 'Paid' : 'Pending'}
+                      className={`w-5 h-5 rounded-full flex items-center justify-center border shrink-0 transition-all ${
+                        p.isPaid
+                          ? 'bg-emerald-500 border-emerald-500 text-white'
+                          : 'border-slate-300 dark:border-slate-600'
+                      }`}
+                    >
+                      {p.isPaid && <Check className="w-3 h-3 stroke-[3]" />}
+                    </button>
                     <input
                       type="text"
+                      required
+                      placeholder={idx === 0 ? 'Your name' : `Friend ${idx + 1} name`}
                       value={p.name}
                       onChange={(e) => handleParticipantNameChange(idx, e.target.value)}
                       className="flex-1 px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"

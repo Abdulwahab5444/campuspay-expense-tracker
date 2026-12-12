@@ -38,8 +38,11 @@ export class SpendingPredictor {
 
     // Weight recent spending more heavily
     const projectedDailySpend = (dailyAverageSpend * 0.3) + (recentDailyAverage * 0.7);
-    const projectedTotalSpend = totalSpent + (projectedDailySpend * daysRemaining);
-    const predictedEndOfMonthBalance = currentBalance - projectedTotalSpend;
+    const projectedAdditionalSpend = projectedDailySpend * Math.max(daysRemaining - 1, 0);
+    const projectedTotalSpend = totalSpent + projectedAdditionalSpend;
+    const predictedEndOfMonthBalance = budgetConfig.monthlyTotalBudget > 0
+      ? budgetConfig.monthlyTotalBudget - projectedTotalSpend
+      : currentBalance - projectedAdditionalSpend;
 
     // Determine confidence based on data availability
     let confidence: 'high' | 'medium' | 'low' = 'low';
@@ -80,19 +83,24 @@ export class SpendingPredictor {
   ): string[] {
     const recommendations: string[] = [];
 
+    if (monthlyBudget <= 0) {
+      recommendations.push('Set your monthly budget in the Budgets tab to unlock accurate end-of-month surplus/deficit predictions.');
+      return recommendations;
+    }
+
     if (predictedBalance < 0) {
-      recommendations.push(`Warning: You're projected to overspend by ${Math.abs(predictedBalance).toFixed(0)} this month.`);
-      recommendations.push(`Reduce daily spending to ${(projectedDailySpend * 0.7).toFixed(0)} to stay on budget.`);
+      recommendations.push(`Warning: You're projected to overspend by ₹${Math.abs(predictedBalance).toFixed(0)} this month.`);
+      recommendations.push(`Reduce daily spending to ₹${(projectedDailySpend * 0.7).toFixed(0)} to stay on budget.`);
     } else if (predictedBalance < monthlyBudget * 0.1) {
-      recommendations.push(`You're cutting it close! Only ${predictedBalance.toFixed(0)} projected remaining.`);
+      recommendations.push(`You're cutting it close! Only ₹${predictedBalance.toFixed(0)} projected remaining.`);
       recommendations.push(`Consider postponing non-essential purchases until next month.`);
     } else if (predictedBalance > monthlyBudget * 0.3) {
-      recommendations.push(`Great job! You're on track to save ${predictedBalance.toFixed(0)} this month.`);
+      recommendations.push(`Great job! You're on track to save ₹${predictedBalance.toFixed(0)} this month.`);
       recommendations.push(`Consider moving excess to your savings goals.`);
     }
 
-    if (projectedDailySpend > monthlyBudget / 30 * 1.5) {
-      recommendations.push(`Your daily spending (${projectedDailySpend.toFixed(0)}) is 50% above your daily budget.`);
+    if (projectedDailySpend > (monthlyBudget / 30) * 1.5) {
+      recommendations.push(`Your daily spending (₹${projectedDailySpend.toFixed(0)}) is 50% above your daily budget.`);
       recommendations.push(`Avoid impulse purchases for the next ${daysRemaining} days.`);
     }
 
@@ -148,10 +156,14 @@ export class SpendingPredictor {
     const week3Avg = week3Expenses.reduce((sum, exp) => sum + exp.amount, 0) / 7;
     const week4Avg = week4Expenses.reduce((sum, exp) => sum + exp.amount, 0) / 7;
 
-    // Determine trend
+    // Determine trend safely even when older weeks have zero expenses
     const recentAvg = (week3Avg + week4Avg) / 2;
     const olderAvg = (week1Avg + week2Avg) / 2;
-    const percentChange = ((recentAvg - olderAvg) / olderAvg) * 100;
+    const percentChange = olderAvg > 0
+      ? ((recentAvg - olderAvg) / olderAvg) * 100
+      : recentAvg > 0
+      ? 100
+      : 0;
 
     let trend: 'increasing' | 'decreasing' | 'stable' = 'stable';
     if (percentChange > 10) trend = 'increasing';

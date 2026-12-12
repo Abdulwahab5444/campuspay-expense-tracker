@@ -72,6 +72,9 @@ export const SavingsGoals: React.FC<SavingsGoalsProps> = ({
     setTitle('');
     setTargetAmount('');
     setCurrentAmount('0');
+    setTargetDate('');
+    setCategory('Gadgets');
+    setIcon('Laptop');
     setShowAddModal(false);
   };
 
@@ -201,6 +204,12 @@ export const SavingsGoals: React.FC<SavingsGoalsProps> = ({
                       </span>
                     </div>
                   </div>
+                  {goal.targetDate && (
+                    <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      <span>Target Date: {new Date(goal.targetDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                    </p>
+                  )}
                 </div>
 
                 <button
@@ -238,11 +247,12 @@ export const SavingsGoals: React.FC<SavingsGoalsProps> = ({
                 </label>
                 <input
                   type="number"
+                  min="1"
                   required
                   placeholder="500"
                   value={depositAmount}
                   onChange={(e) => setDepositAmount(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100"
                 />
               </div>
 
@@ -299,11 +309,12 @@ export const SavingsGoals: React.FC<SavingsGoalsProps> = ({
                   </label>
                   <input
                     type="number"
+                    min="1"
                     required
                     placeholder="5000"
                     value={targetAmount}
                     onChange={(e) => setTargetAmount(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100"
                   />
                 </div>
 
@@ -313,11 +324,55 @@ export const SavingsGoals: React.FC<SavingsGoalsProps> = ({
                   </label>
                   <input
                     type="number"
-                    placeholder="500"
+                    min="0"
+                    placeholder="0"
                     value={currentAmount}
                     onChange={(e) => setCurrentAmount(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="Gadgets">Gadgets</option>
+                    <option value="Travel">Travel</option>
+                    <option value="Emergency">Emergency</option>
+                    <option value="Education">Education</option>
+                    <option value="Gifts">Gifts</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                    Icon
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.keys(GOAL_ICONS).map((iconKey) => (
+                      <button
+                        key={iconKey}
+                        type="button"
+                        onClick={() => setIcon(iconKey)}
+                        className={`p-1.5 rounded-lg border transition-all ${
+                          icon === iconKey
+                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-500'
+                        }`}
+                        title={iconKey}
+                      >
+                        {GOAL_ICONS[iconKey]}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 

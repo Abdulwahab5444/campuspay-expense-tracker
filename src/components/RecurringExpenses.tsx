@@ -140,10 +140,9 @@ export const RecurringExpenses: React.FC<RecurringExpensesProps> = ({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
                       <div
-                        className="w-12 h-12 rounded-lg flex items-center justify-center"
-                        style={{ backgroundColor: category?.bgColor || '#f1f5f9' }}
+                        className={`w-12 h-12 rounded-lg flex items-center justify-center font-bold ${category?.bgColor || 'bg-slate-100 text-slate-700'}`}
                       >
-                        <span style={{ color: category?.color || '#64748b' }}>{category?.name?.[0] || 'E'}</span>
+                        <span>{category?.name?.[0] || 'E'}</span>
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
@@ -214,9 +213,9 @@ const RecurringExpenseModal: React.FC<RecurringExpenseModalProps> = ({
 }) => {
   const [formData, setFormData] = useState({
     title: rule?.title || '',
-    amount: rule?.amount || 0,
-    categoryId: rule?.categoryId || '',
-    frequency: rule?.frequency || 'monthly' as RecurrenceFrequency,
+    amount: rule?.amount ? rule.amount.toString() : '',
+    categoryId: rule?.categoryId || categories[0]?.id || 'food',
+    frequency: rule?.frequency || ('monthly' as RecurrenceFrequency),
     startDate: rule?.startDate || new Date().toISOString().split('T')[0],
     endDate: rule?.endDate || '',
     paymentMethod: rule?.paymentMethod || 'UPI',
@@ -226,7 +225,16 @@ const RecurringExpenseModal: React.FC<RecurringExpenseModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(formData);
+    const numAmount = parseFloat(formData.amount);
+    if (!formData.title.trim() || isNaN(numAmount) || numAmount <= 0 || !formData.categoryId) return;
+
+    onSave({
+      ...formData,
+      title: formData.title.trim(),
+      amount: Number(numAmount.toFixed(2)),
+      endDate: formData.endDate || undefined,
+      notes: formData.notes.trim() || undefined,
+    });
   };
 
   const frequencyOptions: { value: RecurrenceFrequency; label: string }[] = [
@@ -268,10 +276,10 @@ const RecurringExpenseModal: React.FC<RecurringExpenseModalProps> = ({
               <input
                 type="number"
                 required
-                min="0"
+                min="0.01"
                 step="0.01"
                 value={formData.amount}
-                onChange={(e) => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
                 placeholder="0.00"
               />

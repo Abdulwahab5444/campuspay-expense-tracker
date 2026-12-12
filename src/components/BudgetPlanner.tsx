@@ -1,7 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  PieChart,
-  AlertCircle,
   CheckCircle2,
   AlertTriangle,
   Plus,
@@ -15,6 +13,8 @@ import {
   Home,
   MoreHorizontal,
   Coffee,
+  Heart,
+  Zap,
   Sparkles,
 } from 'lucide-react';
 import { BudgetConfig, Category } from '../types/expense';
@@ -37,6 +37,8 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   ShoppingBag: <ShoppingBag className="w-4 h-4" />,
   Home: <Home className="w-4 h-4" />,
   Coffee: <Coffee className="w-4 h-4" />,
+  Heart: <Heart className="w-4 h-4" />,
+  Zap: <Zap className="w-4 h-4" />,
   MoreHorizontal: <MoreHorizontal className="w-4 h-4" />,
 };
 
@@ -56,7 +58,22 @@ export const BudgetPlanner: React.FC<BudgetPlannerProps> = ({
     return initial;
   });
 
+  useEffect(() => {
+    setTotalBudgetInput(budgetConfig.monthlyTotalBudget.toString());
+    setCategoryBudgetsInput((prev) => {
+      const next: Record<string, string> = {};
+      categories.forEach((cat) => {
+        next[cat.id] =
+          budgetConfig.categoryBudgets[cat.id] !== undefined
+            ? budgetConfig.categoryBudgets[cat.id].toString()
+            : prev[cat.id] ?? '0';
+      });
+      return next;
+    });
+  }, [budgetConfig, categories]);
+
   const [isSavedAlert, setIsSavedAlert] = useState(false);
+  const [budgetError, setBudgetError] = useState<string | null>(null);
 
   // New Custom Category state
   const [showAddCatModal, setShowAddCatModal] = useState(false);
@@ -73,8 +90,12 @@ export const BudgetPlanner: React.FC<BudgetPlannerProps> = ({
 
   const handleSaveAllBudgets = () => {
     const parsedTotal = parseFloat(totalBudgetInput);
-    if (isNaN(parsedTotal) || parsedTotal <= 0) return;
+    if (isNaN(parsedTotal) || parsedTotal < 0) {
+      setBudgetError('Please enter a valid non-negative monthly budget.');
+      return;
+    }
 
+    setBudgetError(null);
     const parsedCategoryBudgets: Record<string, number> = {};
     Object.keys(categoryBudgetsInput).forEach((id) => {
       const val = parseFloat(categoryBudgetsInput[id]);
@@ -164,6 +185,13 @@ export const BudgetPlanner: React.FC<BudgetPlannerProps> = ({
             </button>
           </div>
         </div>
+
+        {budgetError && (
+          <div className="p-3 rounded-xl bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{budgetError}</span>
+          </div>
+        )}
 
         {isSavedAlert && (
           <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2 animate-fadeIn">
@@ -300,6 +328,29 @@ export const BudgetPlanner: React.FC<BudgetPlannerProps> = ({
                   onChange={(e) => setNewCatName(e.target.value)}
                   className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                  Icon
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {Object.keys(ICON_MAP).map((iconKey) => (
+                    <button
+                      key={iconKey}
+                      type="button"
+                      onClick={() => setNewCatIcon(iconKey)}
+                      className={`p-2 rounded-xl border transition-all ${
+                        newCatIcon === iconKey
+                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-500'
+                      }`}
+                      title={iconKey}
+                    >
+                      {ICON_MAP[iconKey]}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div>

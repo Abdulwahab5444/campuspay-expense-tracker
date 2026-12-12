@@ -1,5 +1,5 @@
 import { RecurringExpenseRule, Expense, RecurrenceFrequency } from '../types/expense';
-import { addDays, addWeeks, addMonths, addQuarters, addYears, startOfDay, isBefore, isAfter, isSameDay, parseISO } from 'date-fns';
+import { addDays, addWeeks, addMonths, addQuarters, addYears, startOfDay, isBefore, isAfter, isSameDay, parseISO, format } from 'date-fns';
 
 export class RecurringExpenseManager {
   /**
@@ -11,30 +11,36 @@ export class RecurringExpenseManager {
     asOfDate: Date = new Date()
   ): Expense[] {
     const newExpenses: Expense[] = [];
+    const targetDay = startOfDay(asOfDate);
 
     for (const rule of rules) {
-      if (!rule.isActive) continue;
+      if (!rule.isActive || rule.amount <= 0 || !rule.startDate) continue;
 
-      const lastGenerated = rule.lastGeneratedDate 
-        ? parseISO(rule.lastGeneratedDate)
-        : parseISO(rule.startDate);
-      
-      const nextDueDate = this.calculateNextDueDate(rule.frequency, lastGenerated);
-      
-      // Check if we need to generate a new expense
-      if (nextDueDate && isBefore(nextDueDate, asOfDate) && !isSameDay(nextDueDate, lastGenerated)) {
-        // Check if expense already exists for this date
+      const startDay = startOfDay(parseISO(rule.startDate));
+      const endDay = rule.endDate ? startOfDay(parseISO(rule.endDate)) : null;
+
+      // Determine the next due date: if never generated, startDate itself is the first due date
+      const nextDueDate = rule.lastGeneratedDate
+        ? this.calculateNextDueDate(rule.frequency, parseISO(rule.lastGeneratedDate))
+        : startDay;
+
+      if (!nextDueDate) continue;
+      if (endDay && isAfter(nextDueDate, endDay)) continue;
+
+      // Generate if due today or earlier
+      if (!isAfter(nextDueDate, targetDay)) {
+        const nextDueStr = format(nextDueDate, 'yyyy-MM-dd');
         const expenseExists = existingExpenses.some(
-          exp => exp.recurringRuleId === rule.id && isSameDay(parseISO(exp.date), nextDueDate)
+          exp => exp.recurringRuleId === rule.id && exp.date === nextDueStr
         );
 
         if (!expenseExists) {
           const newExpense: Expense = {
-            id: `exp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            id: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
             title: rule.title,
             amount: rule.amount,
             categoryId: rule.categoryId,
-            date: nextDueDate.toISOString().split('T')[0],
+            date: nextDueStr,
             paymentMethod: rule.paymentMethod,
             notes: rule.notes ? `${rule.notes} (Recurring)` : '(Recurring)',
             isRecurring: true,

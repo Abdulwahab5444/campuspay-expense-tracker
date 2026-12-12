@@ -153,15 +153,16 @@ export const DuesLedger: React.FC<DuesLedgerProps> = ({
   };
 
   const handleSendWhatsAppReminder = (due: PeerDue) => {
-    const defaultUpi = localStorage.getItem('campuspay_upi_id') || 'student@okhdfcbank';
+    const savedUpi = (localStorage.getItem('campuspay_upi_id') || '').trim();
     const cleanPhone = due.phoneNumber ? due.phoneNumber.replace(/\D/g, '') : '';
     const phonePrefix = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
 
     let message = '';
     if (due.type === 'lent') {
-      message = `Hey ${due.personName}! 👋 Just a quick friendly reminder from CampusPay regarding *₹${due.amount}* for *${due.reason}*.\n\n📲 You can UPI me here: ${defaultUpi}\n\nThanks!`;
+      const upiLine = savedUpi ? `\n\nYou can UPI me here: ${savedUpi}` : '';
+      message = `Hey ${due.personName}! Quick friendly reminder regarding *₹${due.amount}* for *${due.reason}*.${upiLine}\n\nThanks!`;
     } else {
-      message = `Hey ${due.personName}! 👋 Reminder to myself that I owe you *₹${due.amount}* for *${due.reason}*. Please send your UPI ID so I can settle it!`;
+      message = `Hey ${due.personName}! Reminder that I owe you *₹${due.amount}* for *${due.reason}*. Please share your UPI ID so I can settle it!`;
     }
 
     const waUrl = phonePrefix
@@ -582,7 +583,7 @@ export const DuesLedger: React.FC<DuesLedgerProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Rahul Sharma"
+                    placeholder="Friend's name"
                     value={personName}
                     onChange={(e) => setPersonName(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
@@ -629,7 +630,7 @@ export const DuesLedger: React.FC<DuesLedgerProps> = ({
                   </label>
                   <input
                     type="text"
-                    placeholder="rahul@oksbi"
+                    placeholder="name@oksbi"
                     value={upiId}
                     onChange={(e) => setUpiId(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"

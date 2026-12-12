@@ -64,16 +64,16 @@ export function calculateAnalytics(
 
   const currentMonthSpent = currentMonthExpenses.reduce((sum, e) => sum + e.amount, 0);
   const totalBudget = budgetConfig.monthlyTotalBudget;
-  const remainingBudget = Math.max(totalBudget - currentMonthSpent, 0);
+  const remainingBudget = totalBudget > 0 ? Math.max(totalBudget - currentMonthSpent, 0) : 0;
   const percentSpent = totalBudget > 0 ? Math.round((currentMonthSpent / totalBudget) * 100) : 0;
 
   // Daily Safe Allowance calculation
-  const dailySafeAllowance = Number((remainingBudget / dateInfo.daysRemaining).toFixed(2));
+  const dailySafeAllowance = totalBudget > 0 ? Number((remainingBudget / dateInfo.daysRemaining).toFixed(2)) : 0;
 
   // Burn Rate Projection
   const avgDailySpent = dateInfo.daysElapsed > 0 ? currentMonthSpent / dateInfo.daysElapsed : 0;
   const projectedMonthEnd = Math.round(avgDailySpent * dateInfo.daysInMonth);
-  const isProjectedOverBudget = projectedMonthEnd > totalBudget;
+  const isProjectedOverBudget = totalBudget > 0 && projectedMonthEnd > totalBudget;
 
   // Category Breakdown & Alerts
   const categoryMap = new Map<string, Category>();
@@ -115,30 +115,32 @@ export function calculateAnalytics(
   const alerts: BudgetAlert[] = [];
 
   // 1. Overall Budget Alerts
-  if (percentSpent >= 100) {
-    alerts.push({
-      id: 'alert-overall-exceeded',
-      type: 'exceeded',
-      percentage: percentSpent,
-      message: `🚨 Overall Monthly Budget Exceeded (${percentSpent}%)!`,
-      tip: 'You have spent more than your monthly total budget cap. Consider pausing non-essential entertainment and shopping until next month.',
-    });
-  } else if (percentSpent >= 90) {
-    alerts.push({
-      id: 'alert-overall-critical',
-      type: 'critical',
-      percentage: percentSpent,
-      message: `⚠️ Critical: You've used ${percentSpent}% of your total budget!`,
-      tip: `Only $${remainingBudget.toFixed(2)} remaining for the next ${dateInfo.daysRemaining} days. Safe daily limit is $${dailySafeAllowance.toFixed(2)}.`,
-    });
-  } else if (percentSpent >= 75) {
-    alerts.push({
-      id: 'alert-overall-warning',
-      type: 'warning',
-      percentage: percentSpent,
-      message: `🔔 Caution: ${percentSpent}% of total monthly budget used.`,
-      tip: `Keep an eye on expenses. Your recommended daily pace is $${dailySafeAllowance.toFixed(2)}/day.`,
-    });
+  if (totalBudget > 0) {
+    if (percentSpent >= 100) {
+      alerts.push({
+        id: 'alert-overall-exceeded',
+        type: 'exceeded',
+        percentage: percentSpent,
+        message: `Overall Monthly Budget Exceeded (${percentSpent}%)!`,
+        tip: 'You have spent more than your monthly total budget cap. Consider pausing non-essential entertainment and shopping until next month.',
+      });
+    } else if (percentSpent >= 90) {
+      alerts.push({
+        id: 'alert-overall-critical',
+        type: 'critical',
+        percentage: percentSpent,
+        message: `Critical: You've used ${percentSpent}% of your total budget!`,
+        tip: `Only ₹${remainingBudget.toFixed(0)} remaining for the next ${dateInfo.daysRemaining} days. Safe daily limit is ₹${dailySafeAllowance.toFixed(0)}.`,
+      });
+    } else if (percentSpent >= 75) {
+      alerts.push({
+        id: 'alert-overall-warning',
+        type: 'warning',
+        percentage: percentSpent,
+        message: `Caution: ${percentSpent}% of total monthly budget used.`,
+        tip: `Keep an eye on expenses. Your recommended daily pace is ₹${dailySafeAllowance.toFixed(0)}/day.`,
+      });
+    }
   }
 
   // 2. Category specific alerts
@@ -204,11 +206,11 @@ function getStudentTipForCategory(catId: string, level: 'warning' | 'exceeded'):
       return level === 'exceeded'
         ? 'Try using hostel meal plans, canteen discounts, or meal prep with roomies instead of takeaway food.'
         : 'Cook shared meals or stick to campus dining halls for the rest of the week.';
-    case 'transit':
+    case 'transport':
       return level === 'exceeded'
         ? 'Consider getting a student monthly transit pass or carpooling/biking with classmates.'
         : 'Walk for short campus trips to save daily auto or ride-share fares.';
-    case 'books':
+    case 'education':
       return level === 'exceeded'
         ? 'Check your campus library, digital PDFs, or senior student book pass-downs for class reading.'
         : 'Borrow reference books from library reserves instead of buying new hardcovers.';
@@ -220,6 +222,18 @@ function getStudentTipForCategory(catId: string, level: 'warning' | 'exceeded'):
       return level === 'exceeded'
         ? 'Host movie nights in dorms or attend free campus club activities instead of paid venues.'
         : 'Look for student discount days at local theaters or sports halls.';
+    case 'housing':
+      return level === 'exceeded'
+        ? 'Review hostel utility shares and split fixed room expenses evenly with roommates.'
+        : 'Track electricity and shared room charges early to avoid month-end surprises.';
+    case 'health':
+      return level === 'exceeded'
+        ? 'Check if your campus health center or student insurance covers basic medicines and checkups.'
+        : 'Keep a small buffer for pharmacy essentials and checkups.';
+    case 'utilities':
+      return level === 'exceeded'
+        ? 'Batch laundry runs and compare recharge plans with student discounts.'
+        : 'Monitor mobile data and utility top-ups to avoid unexpected renewals.';
     default:
       return 'Review recent purchases in this category and prioritize essential needs.';
   }

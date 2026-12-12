@@ -83,54 +83,16 @@ export const DEFAULT_CATEGORIES: Category[] = [
   },
 ];
 
-// Helper to generate dates relative to today
-const getRelativeDate = (daysAgo: number): string => {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split('T')[0];
-};
-
 export const INITIAL_EXPENSES: Expense[] = [];
 
 export const INITIAL_BUDGET: BudgetConfig = {
-  monthlyTotalBudget: 8000, // ₹8,000/month realistic student pocket allowance
-  categoryBudgets: {
-    food: 2800,
-    transport: 1000,
-    education: 1200,
-    subs: 700,
-    entertainment: 1000,
-    shopping: 600,
-    housing: 500,
-    health: 300,
-    utilities: 400,
-    misc: 200,
-  },
+  monthlyTotalBudget: 0,
+  categoryBudgets: {},
 };
 
 export const INITIAL_SAVINGS_GOALS: SavingsGoal[] = [];
 
 export const INITIAL_BILL_SPLITS: BillSplit[] = [];
-
-export const QUICK_PRESETS = [
-  { title: 'Chai & Samosa', amount: 30.0, categoryId: 'food', icon: 'Coffee' },
-  { title: 'Canteen Thali', amount: 80.0, categoryId: 'food', icon: 'Utensils' },
-  { title: 'Auto / Metro Fare', amount: 50.0, categoryId: 'transport', icon: 'Bus' },
-  { title: 'Xerox & Printout', amount: 25.0, categoryId: 'education', icon: 'BookOpen' },
-  { title: 'Hostel Night Maggi', amount: 45.0, categoryId: 'food', icon: 'Utensils' },
-  { title: 'Campus Coffee', amount: 40.0, categoryId: 'food', icon: 'Coffee' },
-  { title: 'Stationery', amount: 100.0, categoryId: 'education', icon: 'PenTool' },
-  { title: 'Laundry', amount: 60.0, categoryId: 'utilities', icon: 'Shirt' },
-  { title: 'Medical Store', amount: 150.0, categoryId: 'health', icon: 'Heart' },
-  { title: 'Library Fine', amount: 20.0, categoryId: 'education', icon: 'BookOpen' },
-];
-
-// Helper to generate future dates relative to today
-const getFutureDate = (daysAhead: number): string => {
-  const d = new Date();
-  d.setDate(d.getDate() + daysAhead);
-  return d.toISOString().split('T')[0];
-};
 
 export const INITIAL_SUBSCRIPTIONS: Subscription[] = [];
 

@@ -29,14 +29,12 @@ export const EnhancedAnalytics: React.FC<EnhancedAnalyticsProps> = ({
   categories,
   budgetConfig,
 }) => {
-  const [currentBalance, setCurrentBalance] = useState(budgetConfig.monthlyTotalBudget);
   const [prediction, setPrediction] = useState<ReturnType<typeof SpendingPredictor.predictEndOfMonth> | null>(null);
   const [velocity, setVelocity] = useState<ReturnType<typeof SpendingPredictor.calculateSpendingVelocity> | null>(null);
   const [comparisons, setComparisons] = useState<ReturnType<typeof MonthlyComparisonAnalyzer.generateComparisons>>([]);
   const [trends, setTrends] = useState<ReturnType<typeof MonthlyComparisonAnalyzer.identifyTrends>>([]);
 
   useEffect(() => {
-    // Calculate current balance
     const today = new Date();
     const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
     const currentMonthExpenses = expenses.filter(exp => {
@@ -44,10 +42,10 @@ export const EnhancedAnalytics: React.FC<EnhancedAnalyticsProps> = ({
       return expDate >= monthStart && expDate <= today;
     });
     const spent = currentMonthExpenses.reduce((sum, exp) => sum + exp.amount, 0);
-    setCurrentBalance(budgetConfig.monthlyTotalBudget - spent);
+    const computedBalance = budgetConfig.monthlyTotalBudget - spent;
 
-    // Generate predictions
-    const pred = SpendingPredictor.predictEndOfMonth(expenses, budgetConfig, currentBalance);
+    // Generate predictions using freshly computed balance
+    const pred = SpendingPredictor.predictEndOfMonth(expenses, budgetConfig, computedBalance);
     setPrediction(pred);
 
     // Calculate velocity
@@ -55,7 +53,12 @@ export const EnhancedAnalytics: React.FC<EnhancedAnalyticsProps> = ({
     setVelocity(vel);
 
     // Generate monthly comparisons
-    const comp = MonthlyComparisonAnalyzer.generateComparisons(expenses, categories, 6);
+    const comp = MonthlyComparisonAnalyzer.generateComparisons(
+      expenses,
+      categories,
+      6,
+      budgetConfig.monthlyTotalBudget
+    );
     setComparisons(comp);
 
     // Identify trends

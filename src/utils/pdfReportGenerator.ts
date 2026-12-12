@@ -58,7 +58,7 @@ export class PDFReportGenerator {
   ): void {
     const totalSpent = expenses.reduce((sum, exp) => sum + exp.amount, 0);
     const budgetRemaining = budgetConfig.monthlyTotalBudget - totalSpent;
-    const budgetUsed = (totalSpent / budgetConfig.monthlyTotalBudget) * 100;
+    const budgetUsed = budgetConfig.monthlyTotalBudget > 0 ? (totalSpent / budgetConfig.monthlyTotalBudget) * 100 : 0;
 
     // Section title
     doc.setFontSize(16);
@@ -71,10 +71,10 @@ export class PDFReportGenerator {
     const cardHeight = 40;
 
     // Total Spent
-    this.drawCard(doc, 20, yPos, cardWidth, cardHeight, 'Total Spent', `₹${totalSpent.toFixed(2)}`, '#ef4444');
+    this.drawCard(doc, 20, yPos, cardWidth, cardHeight, 'Total Spent', `Rs. ${totalSpent.toFixed(2)}`, '#ef4444');
 
     // Budget Remaining
-    this.drawCard(doc, 20 + cardWidth + 10, yPos, cardWidth, cardHeight, 'Budget Remaining', `₹${budgetRemaining.toFixed(2)}`, budgetRemaining >= 0 ? '#10b981' : '#ef4444');
+    this.drawCard(doc, 20 + cardWidth + 10, yPos, cardWidth, cardHeight, 'Budget Remaining', `Rs. ${budgetRemaining.toFixed(2)}`, budgetRemaining >= 0 ? '#10b981' : '#ef4444');
 
     // Budget Used
     this.drawCard(doc, 20 + (cardWidth + 10) * 2, yPos, cardWidth, cardHeight, 'Budget Used', `${budgetUsed.toFixed(1)}%`, budgetUsed <= 100 ? '#3b82f6' : '#ef4444');
@@ -149,11 +149,11 @@ export class PDFReportGenerator {
 
     categories.forEach(cat => {
       const amount = categoryTotals[cat.id] || 0;
-      if (amount > 0) {
+      if (amount > 0 && totalSpent > 0) {
         const percentage = ((amount / totalSpent) * 100).toFixed(1);
         
         doc.text(cat.name, 20, yPos);
-        doc.text(`₹${amount.toFixed(2)}`, 120, yPos);
+        doc.text(`Rs. ${amount.toFixed(2)}`, 120, yPos);
         doc.text(`${percentage}%`, 160, yPos);
         yPos += 7;
       }
@@ -221,7 +221,7 @@ export class PDFReportGenerator {
       doc.text(formattedDate, 20, yPos);
       doc.text(exp.title.substring(0, 25), 40, yPos);
       doc.text(category?.name || 'Unknown', 100, yPos);
-      doc.text(`₹${exp.amount.toFixed(2)}`, 160, yPos);
+      doc.text(`Rs. ${exp.amount.toFixed(2)}`, 160, yPos);
       yPos += 6;
     });
   }

@@ -121,6 +121,18 @@ export const Storage = {
     localStorage.setItem(KEYS.GEMINI_KEY, key.trim());
   },
 
+  getDarkMode: (): boolean | null => {
+    try {
+      const data = localStorage.getItem(KEYS.DARK_MODE);
+      return data !== null ? JSON.parse(data) : null;
+    } catch {
+      return null;
+    }
+  },
+  saveDarkMode: (darkMode: boolean) => {
+    localStorage.setItem(KEYS.DARK_MODE, JSON.stringify(darkMode));
+  },
+
   resetAllData: () => {
     localStorage.removeItem(KEYS.EXPENSES);
     localStorage.removeItem(KEYS.CATEGORIES);
@@ -134,6 +146,7 @@ export const Storage = {
     localStorage.removeItem(KEYS.NOTIFICATIONS);
     localStorage.removeItem(KEYS.CURRENCY_SETTINGS);
     localStorage.removeItem(KEYS.QUICK_PRESETS);
+    localStorage.removeItem('campuspay_upi_id');
   },
 
   // Recurring Expenses
@@ -208,15 +221,7 @@ export const Storage = {
   getQuickPresets: (): QuickPreset[] => {
     try {
       const data = localStorage.getItem(KEYS.QUICK_PRESETS);
-      if (data) return JSON.parse(data);
-      return [
-        { id: 'preset-1', title: 'Campus Canteen', amount: 80, categoryId: 'food', icon: 'utensils', color: '#ef4444', shortcut: '1' },
-        { id: 'preset-2', title: 'Metro Pass', amount: 50, categoryId: 'transport', icon: 'train', color: '#3b82f6', shortcut: '2' },
-        { id: 'preset-3', title: 'Photocopying', amount: 30, categoryId: 'education', icon: 'copy', color: '#8b5cf6', shortcut: '3' },
-        { id: 'preset-4', title: 'Chai & Snacks', amount: 40, categoryId: 'food', icon: 'coffee', color: '#f59e0b', shortcut: '4' },
-        { id: 'preset-5', title: 'Stationery', amount: 100, categoryId: 'education', icon: 'pen-tool', color: '#10b981', shortcut: '5' },
-        { id: 'preset-6', title: 'Laundry', amount: 60, categoryId: 'utilities', icon: 'shirt', color: '#6366f1', shortcut: '6' },
-      ];
+      return data ? JSON.parse(data) : [];
     } catch {
       return [];
     }
